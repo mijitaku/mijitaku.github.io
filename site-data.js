@@ -11,20 +11,27 @@ window.MIJITAKU_SITE_DATA = {
   },
   "issues": [
     {
+      "id":"2026-12",
+     "label":"2026年12月号",
+     "short":"12月号",
+     "folder":"2026-12",
+     "pages":50,
+     "latest":true
+    },
+    {
       "id":"2026-11",
      "label":"2026年11月号",
      "short":"11月号",
      "folder":"2026-11",
      "pages":52,
-     "latest":true
+     "latest": false
     },
     {
       "id": "2026-10",
       "label": "2026年10月号",
       "short": "10月号",
       "folder": "2026-10",
-      "pages": 56,
-      "latest": false
+      "pages": 56
     },
     {
       "id": "2026-09",
