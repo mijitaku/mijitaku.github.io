@@ -4,8 +4,11 @@
   "issueId": "2000-01",
   "pages": 2,
   "publishAt": "2026-12-24T14:38:37.274Z",
-  "status": "reserved",
+  "status": "processing",
   "kind": "new",
   "createdBy": "official-workflow-test",
-  "createdAt": "2026-12-24T14:36:37.274Z"
+  "createdAt": "2026-12-24T14:36:37.274Z",
+  "folder": "2000-01-20261224000000000000000000000001",
+  "previous": null,
+  "catalogueUpdatedAt": "2026-12-24T14:52:26.229Z"
 }
