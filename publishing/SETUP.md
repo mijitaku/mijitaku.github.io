@@ -82,3 +82,10 @@
 - Publish reservationsが全ページを照合してpublishedになった後、workflow_runでcleanupを実行。対象revision・作成者・folder・ページ数・latest維持・取消号未掲載・既存14号を検証し、2000-01だけを一覧から外す。その後既存pages.ymlを再利用して反映する。画像/jobは残す。
 - cleanupの対象不一致・未公開・最新号変更・既存号欠落で停止する単体テスト3件を追加。予約作成と実自動公開はこれから確認する。
 - この検証はbackendの保存処理と自動公開の確認。クラウドブラウザの/app.jsや実site-data.jsのアクセス制限は回避せず、UIファイル選択から保存までの成功とは表現しない。
+
+## 2026-12-24 23:38 JST 自動起動照合・公式テスト予約
+
+- 初回Cloudflare実scheduledは23:22:11.010 JST。httpStatus=200、runId `51603719939`、scheduledTime=1798122129000、requestId=b38f2561639d8710780299aef1e29510、version11651bd6-4418-47fa-a0b3-cbdbe8678269。GitHub同IDのworkflow_dispatch/successと一致。空キューの自動起動確認であり、紙面公開成功とは区別する。
+- 追加script commit `a8bd33bfaf1e44aaceb0a9711cb9227bcbc3a9fb`、cleanupテストcommit `393c4255aaf8dabb7e690cb6c8a3173541543185`、workflow commit `c00bffa77240602cfb0b27b4f338e2ca2687e400`、承認記録commit `f582c1102cca8920f5a9d6e3fb659f73b60feef9`。4ファイルの保存済みblob SHAとローカル内容の一致を確認。追加分を含む30テスト成功。
+- Test official publicationをreserve/mainで実行したrun `51606093617`はsuccess。画像保存・予約保存・再送・取消を実GitHubで確認。2000-01は23:36:37.274 JST作成、公開予定23:38:37.274 JST、2ページ、reserved。公開処理の手動起動は行っていない。
+- 次は実際の自動公開によるpublished/全画像照合、その後のworkflow_run cleanupとPages再配置、一覧からテスト号消去を確認する。自動起動だけで継続確認を止めず、この追加テスト完了まで確認対象を更新済み。
