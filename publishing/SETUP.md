@@ -1,6 +1,6 @@
-# 身仕度 編集室 — 公式用の導入準備
+# 身仕度 編集室 — 公式環境の導入状況
 
-2026-12-24時点。コードはローカルで検証済み、公式環境への配置・認証設定・有効化は未実施。
+2026-12-24 21:16 JST時点。利用者の承認後、公式mainへのコード配置と専用Workerのデプロイを実施。公式専用の認証設定と予約保存・Cloudflare定期起動の有効化は未完了。GitHubがメールでの本人確認を要求している。
 
 ## 対象
 
@@ -9,7 +9,7 @@
 - 初回対象: 2027年1月号。公開日は2026年12月28日の可能性がある（時刻は未確定）。
 - 公式mainの準備基準: `e477273cacc31d0ae8dbf5f63cbcb4073d337c9f`
 - トレーニング版の準備基準: `d9aa612c699ae129574f77b2ba23a0fe5119afa0`
-- Worker予定名: `mijitaku-editor-official`。既存のtraining Workerは変更しない。
+- Worker: `mijitaku-editor-official` / https://mijitaku-editor-official.achievement1229.workers.dev/ 。既存のtraining Workerは変更していない。
 
 ## 実装
 
@@ -21,7 +21,7 @@
 
 既存トップページ、目録、既刊画像、メンバー情報は導入時に変更しない。トレーニング用の予約・画像・テスト用公開workflowは移さない。publishingはPages配信物から除外する。ただし公式GitHub repositoryは公開なので、予約した未公開画像もrepository上では閲覧できる既存仕様である。
 
-## 接続設定（承認・本人操作後）
+## 接続設定（実装は承認済み、認証設定を継続）
 
 1. 専用Workerを作成し、確認されたworkers.dev URLを使用する。名前とURLが使用可能か確認する。
 2. 公式repositoryだけにインストールするGitHub Appを用意する。必要権限はContents read/write、Actions read/write、必須Metadata read。ユーザー・組織の追加権限やWebhookは不要。Callbackは専用Workerの`/auth/callback`。
@@ -39,6 +39,19 @@
 - 公開画像のネットワーク照合テストはローカルの模擬応答で実施。公式環境での実公開成功を意味しない。
 - 生成Workerの構文確認とworkflow YAML解析が成功。実GitHub Actionsでの新しいworkflow連携、専用Worker、公式認証、本人のスマホ操作は配置後に確認する。
 - trainingのスマホ保存成功・自動公開検証済みの記録はtraining/publishing/SETUP.mdが正。公式実環境の検証と混同しない。
+
+## 2026-12-24の配置記録
+
+- 公式への導入は利用者の「良いです」で承認済み。公式専用のGitHub App/PATの準備も承認範囲。トレーニングの既存認証や権限は変更しない。
+- 初回配置完了commit: `1be96be5aa318c2e143c96ef7948edcbf440fb09`。18ファイルをGitHub UIで保存。Connectorで取得したblob SHAとローカルGit形式ハッシュが全件一致。既存index.htmlとsite-data.jsも準備前と同一（合計20ファイル照合）。
+- Pagesビルドrun `51582175527`（push、Deploy Mijitaku）がsuccess。最初のpages.yml更新commitは`5ee4d13f2f6f90e48dd5cf56bfd9314599bf3ba2`。
+- 空キューの手動確認run `51582268735`（workflow_dispatch）、apply job `159427002889` が21:11:34 JSTにsuccess。Validate and apply reservationsでテストと公開スクリプトが成功。予約なしのためdeploy/verifyはskipped。これは自動公開検証ではない。
+- Cloudflare Workerコードは生成bundleを入力し、編集欄の全内容が69311文字で元bundleと一致。21:13:51 JSTにコードversion `aeb80535`をデプロイ。通常変数の追加後、互換性フラグ反映version `050234f6`が21:15:54 JSTに100%アクティブ。
+- 実設定: REPOSITORY=mijitaku/mijitaku.github.io、PUBLICATION_ENABLED=false、SCHEDULED_PUBLICATION_ENABLED=false、Cronなし。認証Secretsはまだ設定していない。互換性日付は新規Worker既定の2026-12-24、fetch_redirect_errorを明示指定。wranglerも同じ日付に同期。
+- 実 /health はservice=mijitaku-editor-official、configured=false、enabled=false。認証未設定に対応した停止状態を確認。
+- 実サイトsite-data.jsの直接取得はクラウドブラウザのURLポリシーで拒否。迂回せず、今回の実サイト目録確認は未完了とする。リポジトリの目録・トップが同一であることとPagesビルド成功は確認済み。
+- 新規GitHub App作成画面はConfirm access / Verify via email。本人確認を完了後、専用Appの作成・公式repoだけへのインストール・専用Secretsの保存を進める。
+- 2027年1月号の紙面アップロード・日時確定・予約保存・実公開はまだ行っていない。trainingの12/30の予約は独立しており、公式導入の待機条件にはしない。
 
 ## 停止と復旧
 
