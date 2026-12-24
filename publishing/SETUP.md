@@ -1,0 +1,50 @@
+# 身仕度 編集室 — 公式用の導入準備
+
+2026-12-24時点。コードはローカルで検証済み、公式環境への配置・認証設定・有効化は未実施。
+
+## 対象
+
+- Repository: `mijitaku/mijitaku.github.io` / `main`
+- 公開サイト: https://mijitaku.github.io/
+- 初回対象: 2027年1月号。公開日は2026年12月28日の可能性がある（時刻は未確定）。
+- 公式mainの準備基準: `e477273cacc31d0ae8dbf5f63cbcb4073d337c9f`
+- トレーニング版の準備基準: `d9aa612c699ae129574f77b2ba23a0fe5119afa0`
+- Worker予定名: `mijitaku-editor-official`。既存のtraining Workerは変更しない。
+
+## 実装
+
+予約保存・取消・手動公開・日本時間の日時入力・スマホ確認画面はトレーニングで検証した実装を使用する。公式Workerと公開スクリプトには公式repositoryの固定チェックを置く。
+
+公式サイトはActionsによるカスタムPagesビルドを使用している。公開workflowは予約反映→既存pages.ymlによるサイト/OGP生成と配置→目録および全画像の照合を順に行う。GITHUB_TOKENでのpushだけでは通常のpush workflowが起動しないため、pages.ymlをworkflow_callとして再利用する。pages.ymlのcheckoutはmainを取得し、公開直前の新しい画像と目録をビルドする。
+
+予約がなければサイト再配置を省略する。反映待ちが残れば次回の定期実行でも再配置・照合する。全画像一致前はpublishedにしない。通常のmain pushによる既存Pages公開も継続する。
+
+既存トップページ、目録、既刊画像、メンバー情報は導入時に変更しない。トレーニング用の予約・画像・テスト用公開workflowは移さない。publishingはPages配信物から除外する。ただし公式GitHub repositoryは公開なので、予約した未公開画像もrepository上では閲覧できる既存仕様である。
+
+## 接続設定（承認・本人操作後）
+
+1. 専用Workerを作成し、確認されたworkers.dev URLを使用する。名前とURLが使用可能か確認する。
+2. 公式repositoryだけにインストールするGitHub Appを用意する。必要権限はContents read/write、Actions read/write、必須Metadata read。ユーザー・組織の追加権限やWebhookは不要。Callbackは専用Workerの`/auth/callback`。
+3. 専用Workerへ通常変数GITHUB_CLIENT_ID、Secret GITHUB_CLIENT_SECRETと新しいSESSION_SECRETを設定する。既存trainingのSecretsは変更しない。
+4. 定期起動用に、owner=mijitaku・対象=mijitaku.github.ioのみ・Actions read/writeと必須Metadata readの期限付きfine-grained PATを用意し、専用WorkerのPUBLICATION_GITHUB_TOKENへ保存する。予定期限は2027-01-22。値や認証コードをチャット・Git・ログへ記載しない。
+5. 公式コードを配置し、空の予約一覧、本人のログインと公式repository権限、空キューのworkflow動作、既存14号と最新2026-12を確認する。
+6. PUBLICATION_ENABLED=true、SCHEDULED_PUBLICATION_ENABLED=true、Cron `7,22,37,52 * * * *`を設定し、wrangler.jsoncも実設定へ同期する。
+7. 実Cloudflare scheduledのrunIdとGitHub workflow_dispatchを照合する。時刻通りの公開や5時間以内を保証しない。必要なら「今すぐ公開」で指定した予約のみを公開できる。
+8. 本人が完成稿を2027-01として保存し、確定した12月28日の日時を指定する。保存された予約JSON・全ページ数・画像を確認する。予定前の公開は行わない。
+
+## 検証結果と残る確認
+
+- ローカル27テスト成功。既存21テストを公式向けに適合し、公開先固定1件と公開スクリプトの実Git動作5件を追加。
+- 日時の分/秒/小数秒、未来・不正日時、取消除外、指定予約だけの手動公開、既存データ保持、画像コピー、再送、全画像照合、誤った公開先での停止を確認。
+- 公開画像のネットワーク照合テストはローカルの模擬応答で実施。公式環境での実公開成功を意味しない。
+- 生成Workerの構文確認とworkflow YAML解析が成功。実GitHub Actionsでの新しいworkflow連携、専用Worker、公式認証、本人のスマホ操作は配置後に確認する。
+- trainingのスマホ保存成功・自動公開検証済みの記録はtraining/publishing/SETUP.mdが正。公式実環境の検証と混同しない。
+
+## 停止と復旧
+
+問題時は公式WorkerのPUBLICATION_ENABLED/SCHEDULED_PUBLICATION_ENABLEDをfalseにし、公式Publish reservations workflowを停止する。既存のDeploy Mijitaku workflowは維持する。すでに公開処理が始まった予約は停止だけで取り消されないため、該当commitと実サイトを確認して対応する。強制pushや画像/jobの削除は行わない。
+
+## 参照
+
+- https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
+- https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow
