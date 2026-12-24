@@ -1,0 +1,69 @@
+name: Publish reservations
+on:
+  schedule:
+    - cron: '11,26,41,56 * * * *'
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Reservation revision to publish now (blank checks all due reservations)
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: mijitaku-publication
+  cancel-in-progress: false
+jobs:
+  apply:
+    if: github.repository == 'mijitaku/mijitaku.github.io' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      needs_deploy: ${{ steps.apply.outputs.needs_deploy }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate and apply reservations
+        id: apply
+        env:
+          IMMEDIATE_REVISION: ${{ inputs.revision }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node --test publishing/test/*.test.mjs
+          node publishing/scripts/publish.mjs
+  deploy:
+    needs: apply
+    if: needs.apply.outputs.needs_deploy == 'true'
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+  verify:
+    needs: [apply, deploy]
+    if: needs.apply.outputs.needs_deploy == 'true' && needs.deploy.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify catalogue and every published page
+        env:
+          SITE_URL: https://mijitaku.github.io/
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node publishing/scripts/verify-publication.mjs
