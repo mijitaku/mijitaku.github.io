@@ -1,0 +1,52 @@
+name: Test official publication
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Reserve labelled test pages or remove the verified test issue
+        type: choice
+        options: [reserve, cleanup]
+        default: reserve
+  workflow_run:
+    workflows: [Publish reservations]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: mijitaku-publication
+  cancel-in-progress: false
+jobs:
+  test:
+    if: github.repository == 'mijitaku/mijitaku.github.io' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      needs_deploy: ${{ steps.test.outputs.needs_deploy }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reserve or clean up only the approved official test
+        id: test
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_ACTION: ${{ github.event_name == 'workflow_run' && 'cleanup' || inputs.action }}
+          AUTOMATIC_CLEANUP: ${{ github.event_name == 'workflow_run' && 'true' || 'false' }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node --test publishing/test/*.test.mjs
+          node publishing/scripts/test-official-publication.mjs
+  deploy:
+    needs: test
+    if: needs.test.outputs.needs_deploy == 'true'
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
