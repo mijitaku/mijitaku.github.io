@@ -1,0 +1,296 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#eee7dc"><title>月刊身仕度</title><style>
+:root{--paper:#f4efe7;--ink:#201f1b;--muted:#777064;--line:#c9c0b4;--reader-bg:#d7cfc2;--reader-bg-2:#eee8df}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overscroll-behavior:none;background:var(--reader-bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
+button,select,input{font:inherit}button{touch-action:manipulation}
+.app{--turn-ms:820ms;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;background:var(--reader-bg)}
+.topbar{height:58px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));border-bottom:1px solid rgba(0,0,0,.10);background:rgba(244,239,231,.96);z-index:30}
+.brand{min-width:150px}.brand .jp{font-family:"Yu Mincho","Hiragino Mincho ProN",serif;font-size:18px;letter-spacing:.16em}.brand .en{font-family:Georgia,serif;font-size:7px;letter-spacing:.24em;color:#8b8378;margin-top:3px}
+.issue-picker{display:flex;align-items:center;gap:8px}.issue-picker label{font:9px Georgia,serif;letter-spacing:.14em;color:#8e877b}.issue-picker select{max-width:44vw;background:rgba(255,255,255,.35);color:#282722;border:1px solid #c9c0b4;padding:7px 29px 7px 10px;border-radius:999px;font-size:11px}
+.iconbtn{border:0;background:transparent;color:#403e38;padding:7px 8px;border-radius:999px;cursor:pointer}.top-actions{display:flex;align-items:center;gap:2px}
+.speed-panel{position:absolute;right:max(12px,env(safe-area-inset-right));top:62px;z-index:60;background:rgba(250,247,241,.97);border:1px solid rgba(45,38,29,.12);border-radius:14px;padding:12px;box-shadow:0 12px 28px rgba(45,38,29,.16);opacity:0;pointer-events:none;transform:translateY(-5px);transition:.18s}
+.speed-panel.open{opacity:1;pointer-events:auto;transform:translateY(0)}.speed-title{font-size:10px;color:#777064;margin:0 0 8px}.speed-options{display:flex;gap:6px}.speed-options button{border:1px solid #c9c0b4;background:#f7f3ec;color:#49443d;border-radius:999px;padding:6px 10px;font-size:10px}.speed-options button.active{background:#3a3731;color:#fff;border-color:#3a3731}
+.stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:22px 64px 24px;background:radial-gradient(ellipse at 50% 44%,var(--reader-bg-2) 0,#ded6ca 57%,#cbc1b3 100%);touch-action:pan-y;perspective:1800px;-webkit-user-select:none;user-select:none}
+.book{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;transform-style:preserve-3d}.spread{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:0;transform-origin:center center;transition:transform .18s ease;z-index:2}
+.page-wrap{position:relative;height:82%;aspect-ratio:.70710678/1;flex:0 0 auto;display:flex;align-items:center;justify-content:center;max-height:82%;max-width:46%}.page{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;background:#fff;box-shadow:none;user-select:none;-webkit-user-drag:none}.spread.is-spread .page-wrap.left{justify-content:flex-end}.spread.is-spread .page-wrap.right{justify-content:flex-start}.page-wrap.single{height:82%;aspect-ratio:.70710678/1;max-height:82%;max-width:46%}.page-wrap.single .page{width:100%;height:100%;box-shadow:0 10px 24px rgba(41,34,26,.11)}.page-wrap::after,.page-wrap.left::after,.page-wrap.right::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(45,38,29,.028)}.spine{display:none}
+/* Turning layers: keep the live page DOM fixed during touch gestures. This avoids iOS cancelling the first swipe when the page underneath changes. */
+.turn-under{position:absolute;z-index:8;display:none;pointer-events:none;overflow:hidden;background:#fff;box-shadow:0 14px 30px rgba(49,39,29,.12)}.turn-under.active{display:block}.turn-under img{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;user-select:none}
+/* Desktop flexible page turn: one seamless canvas, so the paper can bend without strip seams. */
+.desktop-turn-scene{position:absolute;z-index:19;pointer-events:none;overflow:visible}
+.desktop-turn-under-page{position:absolute;top:0;width:50%;height:100%;overflow:hidden;background:#fff}
+.desktop-turn-under-page.left{left:0}.desktop-turn-under-page.right{right:0}
+.desktop-turn-under-page img{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;user-select:none}
+.desktop-turn-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.desktop-turn-crease{position:absolute;top:1%;bottom:1%;width:10px;left:50%;transform:translateX(-50%);background:linear-gradient(90deg,transparent,rgba(35,29,24,.10),rgba(255,255,255,.08),transparent);filter:blur(2px);opacity:.24;pointer-events:none}
+/* v6: the turning sheet is drawn as curved SVG paths instead of rotating one rigid rectangle. */
+.soft-turn{position:absolute;z-index:18;display:none;pointer-events:none;overflow:visible;filter:none;will-change:opacity}.soft-turn.active{display:block}.soft-turn svg{display:block;width:100%;height:100%;overflow:visible}.soft-front{filter:url(#softPaperLift)}.paper-back{fill:url(#paperBackGradient)}.paper-ghost{opacity:.055;filter:url(#ghostBlur)}.fold-shadow{fill:none;stroke:rgba(35,29,24,.44);stroke-width:20;stroke-linecap:round;filter:url(#creaseBlur)}.fold-soft-shadow{fill:none;stroke:rgba(35,29,24,.20);stroke-width:44;stroke-linecap:round;filter:url(#wideBlur)}.fold-highlight{fill:none;stroke:rgba(255,255,255,.88);stroke-width:2.3;stroke-linecap:round;filter:url(#tinyBlur)}.paper-edge{fill:none;stroke:rgba(80,70,60,.16);stroke-width:1.1}.curl-glow{fill:url(#curlGlow);opacity:.78}
+.arrow{position:absolute;z-index:25;top:50%;transform:translateY(-50%);width:44px;height:68px;border:1px solid rgba(59,53,45,.18);background:rgba(248,244,237,.76);backdrop-filter:blur(8px);color:#3e3a33;font-size:32px;line-height:1;cursor:pointer;border-radius:999px;box-shadow:0 6px 18px rgba(58,48,37,.10);touch-action:manipulation;opacity:.78;transition:opacity .18s,background .18s}.arrow:active{background:rgba(255,252,247,.94);opacity:1}.arrow:disabled{opacity:.13;pointer-events:none}.next{left:8px;right:auto}.prev{right:8px;left:auto}
+.loader{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:10px Georgia,serif;letter-spacing:.18em;color:#8b8276;z-index:1}.loader.hidden{display:none}.hint{position:absolute;left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%);background:rgba(40,37,32,.86);color:#f4efe7;padding:12px 17px;border-radius:999px;font-size:12px;line-height:1.35;opacity:0;pointer-events:none;transition:opacity .22s;z-index:40;white-space:nowrap;box-shadow:0 8px 24px rgba(37,31,25,.16)}.hint.show{opacity:1}
+.bottombar{min-height:64px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:88px minmax(150px,1fr) 88px;align-items:center;gap:14px;border-top:1px solid rgba(0,0,0,.10);background:rgba(244,239,231,.97);z-index:30}.smallbtn{background:transparent;color:#575148;border:1px solid #c9c0b4;border-radius:999px;padding:8px 11px;cursor:pointer}.progress{display:flex;align-items:center;justify-content:center;gap:12px}.progress input{width:min(650px,66vw);accent-color:#6f675c;direction:rtl;writing-mode:horizontal-tb}.status{font:11px Georgia,serif;color:#777066;min-width:84px;text-align:right}.zoom{display:flex;gap:7px;justify-content:flex-end}
+@media(max-width:820px){.app{height:100svh}.soft-front{filter:none}.paper-ghost,.fold-soft-shadow{display:none}.fold-shadow,.fold-highlight{filter:none}.topbar{height:52px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}.brand{min-width:0}.brand .jp{font-size:14px;letter-spacing:.13em}.brand .en,.issue-picker label{display:none}.issue-picker select{max-width:46vw;padding:7px 26px 7px 9px;font-size:10px;background:transparent}.iconbtn{padding:5px}.speed-panel{top:56px;right:max(8px,env(safe-area-inset-right))}.stage{padding:18px 20px 20px;align-items:center;background:radial-gradient(ellipse at 50% 45%,#f3ede4 0,#e5ded3 64%,#d4cabd 100%)}.spread,.spread.is-spread{gap:0}.spine{display:none}.page-wrap,.page-wrap.single{width:100%;max-width:100%;height:100%;max-height:100%;aspect-ratio:auto;padding:2px 0;display:flex;align-items:center;justify-content:center}.page{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:1px;box-shadow:0 14px 30px rgba(49,39,29,.17),0 2px 5px rgba(49,39,29,.08)}.page-wrap::after{box-shadow:inset 0 0 0 1px rgba(45,38,29,.035)}.arrow{width:38px;height:58px;font-size:28px;background:rgba(248,244,237,.74);border-color:rgba(60,52,44,.10);opacity:.72;box-shadow:0 4px 14px rgba(49,39,29,.09)}.next{left:4px;right:auto}.prev{right:4px;left:auto}.bottombar{min-height:54px;grid-template-columns:48px 1fr 34px;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}.smallbtn{font-size:9px;padding:6px 4px;border:0}.status{min-width:54px;font-size:9px}.progress{gap:6px}.progress input{width:100%}.zoom .zoom-out,.zoom .zoom-in{display:none}#fullscreen{font-size:12px}}
+@media(max-width:480px){.stage{padding-left:18px;padding-right:18px;padding-top:16px;padding-bottom:18px}.arrow{opacity:.74}.bottombar{min-height:52px}}
+@media(prefers-reduced-motion:reduce){.spread{transition:none}}
+.viewer-home{display:flex;align-items:center;min-width:116px}.viewer-home img{width:108px;height:auto;max-height:50px;object-fit:contain}@media(max-width:820px){.viewer-home{min-width:72px}.viewer-home img{width:68px;max-height:38px}}</style></head><body><div class="app"><header class="topbar"><a class="brand viewer-home" href="../" aria-label="トップページに戻る"><img src="https://mijitaku-training.github.io/assets/images/logo.png" alt="身仕度"><span id="brandJp" hidden>月刊身仕度</span><span id="brandEn" hidden>GEKKAN MIJITAKU</span></a><div class="issue-picker"><label>ISSUE</label><select id="picker"></select></div><div class="top-actions"><button class="iconbtn" id="speedBtn" title="めくり速度" aria-label="めくり速度">⋯</button><button class="iconbtn" id="fullscreen" title="全画面" aria-label="全画面">⛶</button></div></header><main class="stage" id="stage"><div class="loader hidden" id="loader">LOADING...</div><button class="arrow next" id="next" aria-label="次のページへ進む" title="進む">‹</button><div class="book" id="book"><div class="spread" id="spread"></div><div class="spine"></div>
+    <div class="turn-under" id="turnUnder" aria-hidden="true"><img id="turnUnderImage" alt=""></div>
+    <div class="soft-turn" id="softTurn" aria-hidden="true">
+      <svg id="curlSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+        <defs>
+          <clipPath id="frontClip" clipPathUnits="userSpaceOnUse"><path id="frontClipPath"/></clipPath>
+          <clipPath id="backClip" clipPathUnits="userSpaceOnUse"><path id="backClipPath"/></clipPath>
+          <linearGradient id="paperBackGradient" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#d8d4ce"/><stop offset="0.18" stop-color="#f3f1ed"/><stop offset="0.48" stop-color="#fffefb"/><stop offset="0.78" stop-color="#f7f5f0"/><stop offset="1" stop-color="#c9c4bc"/>
+          </linearGradient>
+          <linearGradient id="curlGlow" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".55" stop-color="#ffffff" stop-opacity=".22"/><stop offset=".78" stop-color="#ffffff" stop-opacity=".72"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+          <filter id="creaseBlur" x="-80%" y="-20%" width="260%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+          <filter id="wideBlur" x="-100%" y="-30%" width="300%" height="160%"><feGaussianBlur stdDeviation="13"/></filter>
+          <filter id="tinyBlur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation=".7"/></filter>
+          <filter id="ghostBlur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=".55"/></filter>
+          <filter id="softPaperLift" x="-30%" y="-20%" width="160%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.8" flood-color="#3b342c" flood-opacity=".08"/></filter>
+        </defs>
+        <image id="softFrontImage" class="soft-front" x="0" y="0" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" clip-path="url(#frontClip)"/>
+        <path id="foldSoftShadow" class="fold-soft-shadow"/>
+        <path id="foldShadow" class="fold-shadow"/>
+        <path id="paperBack" class="paper-back"/>
+        <image id="paperGhost" class="paper-ghost" x="0" y="0" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" clip-path="url(#backClip)"/>
+        <path id="curlGlowPath" class="curl-glow"/>
+        <path id="paperEdge" class="paper-edge"/>
+        <path id="foldHighlight" class="fold-highlight"/>
+      </svg>
+    </div></div><button class="arrow prev" id="prev" aria-label="前のページへ戻る" title="戻る">›</button><div class="hint" id="hint"></div><div class="speed-panel" id="speedPanel" aria-hidden="true"><div class="speed-title">めくり速度</div><div class="speed-options"><button data-speed="420">速め</button><button data-speed="620">標準</button><button data-speed="820" class="active">ゆっくり</button></div></div></main><footer class="bottombar"><button class="smallbtn" id="cover">表紙</button><div class="progress"><input type="range" min="1" value="1" id="slider" dir="rtl" aria-label="ページ位置"><span class="status" id="status">1 / 1</span></div><div class="zoom"><button class="smallbtn zoom-out" id="zoomOut">−</button><button class="smallbtn zoom-in" id="zoomIn">＋</button></div></footer></div><script>window.goatcounter={no_onload:true,no_events:true};</script><script>
+/*EDITOR_CONFIG*/
+const CFG=window.MIJITAKU_CONFIG||{};
+const SITE={title:CFG.site?.title||'月刊身仕度',subtitle:CFG.site?.subtitle||'GEKKAN MIJITAKU'};
+const ISSUES=Array.isArray(CFG.issues)&&CFG.issues.length?CFG.issues:[{id:'2026-07',label:'2026年7月号',pages:54,folder:'2026-07'},{id:'2026-05',label:'2026年5月号',pages:52,folder:'2026-05'},{id:'2026-04',label:'2026年4月号',pages:36,folder:'2026-04'}];
+const map=Object.fromEntries(ISSUES.map(x=>[x.id,x]));
+let issue=ISSUES[0],page=1,zoom=1,turning=false,turnMs=Number(localStorage.getItem('mijitaku-turn-ms')||820),gesture=null,animFrame=0,touchCurlFrame=0,pendingCurlProgress=null,preloadTimer=0,curlW=1,curlH=1;
+const spread=document.querySelector('#spread'),status=document.querySelector('#status'),slider=document.querySelector('#slider'),picker=document.querySelector('#picker'),loader=document.querySelector('#loader'),hint=document.querySelector('#hint'),prevBtn=document.querySelector('#prev'),nextBtn=document.querySelector('#next'),book=document.querySelector('#book'),stage=document.querySelector('#stage'),speedBtn=document.querySelector('#speedBtn'),speedPanel=document.querySelector('#speedPanel');
+const softTurn=document.querySelector('#softTurn'),turnUnder=document.querySelector('#turnUnder'),turnUnderImage=document.querySelector('#turnUnderImage'),curlSvg=document.querySelector('#curlSvg'),frontClipPath=document.querySelector('#frontClipPath'),backClipPath=document.querySelector('#backClipPath'),softFrontImage=document.querySelector('#softFrontImage'),paperBack=document.querySelector('#paperBack'),paperGhost=document.querySelector('#paperGhost'),foldShadow=document.querySelector('#foldShadow'),foldSoftShadow=document.querySelector('#foldSoftShadow'),foldHighlight=document.querySelector('#foldHighlight'),paperEdge=document.querySelector('#paperEdge'),curlGlowPath=document.querySelector('#curlGlowPath');
+function mobile(){return matchMedia('(max-width:820px)').matches}function normalizePage(n){n=Math.max(1,Math.min(issue.pages,n));return mobile()||n===1||n===issue.pages?n:n-n%2}function spreadMode(n=page){return !mobile()&&n>1&&n+1<issue.pages}function pageURL(n){return CFG.previewPages[n-1]}const gcIssueQueue=[];let gcIssueTimer=0;function flushIssueCounts(){if(!(window.goatcounter&&typeof window.goatcounter.count==='function'))return false;while(gcIssueQueue.length)window.goatcounter.count(gcIssueQueue.shift());if(gcIssueTimer){clearInterval(gcIssueTimer);gcIssueTimer=0}return true}function countIssueOpen(){gcIssueQueue.push({path:`/issue/${issue.id}`,title:issue.label,no_session:true});if(!flushIssueCounts()&&!gcIssueTimer){gcIssueTimer=setInterval(flushIssueCounts,100);setTimeout(()=>{if(gcIssueTimer){clearInterval(gcIssueTimer);gcIssueTimer=0}},10000)}}function track(event,data={}){window.dispatchEvent(new CustomEvent('mijitaku-analytics',{detail:{event,issue:issue.id,page,...data}}));if(event==='issue_open')countIssueOpen()}const preloadCache=new Map();function warmPage(n,priority='low'){if(n<1||n>issue.pages)return null;const src=pageURL(n);let im=preloadCache.get(src);if(im)return im;im=new Image();im.decoding='async';im.fetchPriority=priority;im.src=src;preloadCache.set(src,im);if(im.decode)im.decode().catch(()=>{});return im}function preloadAround(center=page){for(const d of [2,-2,3,-3,4,-4])warmPage(center+d,'low')}function schedulePreload(center=page){clearTimeout(preloadTimer);warmPage(center+1,'high');warmPage(center-1,'high');preloadTimer=setTimeout(()=>{if('requestIdleCallback'in window)requestIdleCallback(()=>preloadAround(center),{timeout:500});else preloadAround(center)},mobile()?140:90)}
+function makePage(n,index,total){const wrap=document.createElement('div');wrap.className='page-wrap'+(total===1?' single':(index===0?' left':' right'));const img=new Image();img.className='page';img.alt=`${issue.label} ${n}ページ`;img.draggable=false;img.decoding='async';img.fetchPriority='high';wrap.appendChild(img);return{wrap,img}}
+// Size the image element itself to its native ratio; object-fit must not leave white bands.
+function fitPages(){
+  const images=[...spread.querySelectorAll('.page')];
+  if(!images.length||images.some(img=>!img.naturalWidth))return;
+  const ratios=images.map(img=>img.naturalWidth/img.naturalHeight);
+  const availableWidth=spread.clientWidth*(mobile()?1:images.length===1?.46:.92);
+  const availableHeight=spread.clientHeight*(mobile()?1:.82)-(mobile()?4:0);
+  const height=Math.max(1,Math.min(availableHeight,availableWidth/ratios.reduce((a,b)=>a+b,0)));
+  images.forEach((img,i)=>{const wrap=img.parentElement;Object.assign(wrap.style,{width:`${height*ratios[i]}px`,height:`${height}px`,maxWidth:'none',maxHeight:'none',aspectRatio:'auto',padding:'0'});});
+  positionArrows();
+}
+function renderVisual(n=page,updateChrome=true){n=normalizePage(n);const desktopSpread=spreadMode(n);const nums=desktopSpread?[n+1,n]:[n];loader.classList.remove('hidden');loader.textContent='LOADING...';spread.innerHTML='';spread.classList.toggle('is-spread',nums.length===2);let loaded=0;nums.forEach((pn,idx)=>{const{wrap,img}=makePage(pn,idx,nums.length);img.onload=()=>{if(++loaded>=nums.length){loader.classList.add('hidden');fitPages()}positionArrows()};img.onerror=()=>loader.textContent='画像を読み込めませんでした';img.src=pageURL(pn);spread.appendChild(wrap)});spread.style.transform=`scale(${zoom})`;if(updateChrome){status.textContent=nums.length===2?`${n}-${Math.min(n+1,issue.pages)} / ${issue.pages}`:`${n} / ${issue.pages}`;slider.max=issue.pages;slider.value=n;prevBtn.disabled=n<=1;nextBtn.disabled=n>=issue.pages}requestAnimationFrame(positionArrows)}
+function render(){page=normalizePage(page);renderVisual(page,true);document.title=`${issue.label} | ${SITE.title}`;history.replaceState(null,'',`#${issue.id}/${page}`);schedulePreload()}function directGo(n,reason='navigate'){if(turning)return;page=Math.max(1,Math.min(issue.pages,n));render();track(reason,{to:page})}function setIssue(id,initial=1){issue=map[id]||ISSUES[0];picker.value=issue.id;page=Math.max(1,Math.min(issue.pages,initial));zoom=1;render();track('issue_open')}function parseHash(){const m=location.hash.match(/^#([^/]+)\/(\d+)$/);return m&&map[m[1]]?[m[1],Math.max(1,Number(m[2]))]:[ISSUES[0].id,1]}
+function setHref(el,src){el.setAttribute('href',src);try{el.setAttributeNS('http://www.w3.org/1999/xlink','href',src)}catch(e){}}
+function fitSoftTurn(visible=spread.querySelector('.page')){if(!visible)return false;const r=visible.getBoundingClientRect(),b=book.getBoundingClientRect();if(r.width<2||r.height<2)return false;curlW=r.width;curlH=r.height;const left=`${r.left-b.left}px`,top=`${r.top-b.top}px`,width=`${curlW}px`,height=`${curlH}px`;softTurn.style.left=left;softTurn.style.top=top;softTurn.style.width=width;softTurn.style.height=height;softTurn.style.transform='';turnUnder.style.left=left;turnUnder.style.top=top;turnUnder.style.width=width;turnUnder.style.height=height;curlSvg.setAttribute('viewBox',`0 0 ${curlW} ${curlH}`);return true}
+function positionArrows(){const pages=[...spread.querySelectorAll('.page')];if(!pages.length)return;const sr=stage.getBoundingClientRect();const rects=pages.map(el=>el.getBoundingClientRect());const left=Math.min(...rects.map(r=>r.left)),right=Math.max(...rects.map(r=>r.right));const nw=nextBtn.offsetWidth||40,pw=prevBtn.offsetWidth||40;const margin=mobile()?8:12;const nextLeft=clamp(left-sr.left-nw*.50,margin,Math.max(margin,sr.width-nw-margin));const prevLeft=clamp(right-sr.left-pw*.50,margin,Math.max(margin,sr.width-pw-margin));nextBtn.style.left=`${nextLeft}px`;nextBtn.style.right='auto';prevBtn.style.left=`${prevLeft}px`;prevBtn.style.right='auto'}
+function clamp(v,a=0,b=1){return Math.max(a,Math.min(b,v))}function smoothstep(t){t=clamp(t);return t*t*(3-2*t)}function mix(a,b,t){return a+(b-a)*t}
+function pointPath(p,mirror){return{ x:mirror?curlW-p.x:p.x, y:p.y}}
+function curveData(q,mirror=false){
+  q=clamp(q);const W=curlW,H=curlH;
+  const qb=Math.pow(Math.sin(q*Math.PI/2),.78);
+  let A={x:0,y:q<.29?H*(1-q/.29):0};
+  if(q>=.29)A={x:W*Math.pow((q-.29)/.71,.86),y:0};
+  let B={x:W*qb,y:H};
+  const bend=Math.sin(q*Math.PI);const dx=B.x-A.x,dy=B.y-A.y;
+  let c1={x:A.x+dx*.28-W*.045*bend,y:A.y+dy*.25};
+  let c2={x:A.x+dx*.67-W*.035*bend,y:A.y+dy*.73};
+  const tail=q<.945?1:clamp((1-q)/.055);
+  const band=W*(.105+.17*Math.pow(bend,.75))*(.82+.18*smoothstep(q/.28))*tail;
+  let A2,B2,oc1,oc2;
+  if(A.y>0){A2={x:0,y:Math.min(H,A.y+band*.60)};B2={x:Math.max(0,B.x-band*.82),y:H}}
+  else{A2={x:Math.max(0,A.x-band*.62),y:0};B2={x:Math.max(0,B.x-band),y:H}}
+  const odx=B2.x-A2.x,ody=B2.y-A2.y;
+  oc1={x:A2.x+odx*.30-W*.018*bend,y:A2.y+ody*.26};oc2={x:A2.x+odx*.69-W*.014*bend,y:A2.y+ody*.74};
+  if(mirror){A=pointPath(A,true);B=pointPath(B,true);c1=pointPath(c1,true);c2=pointPath(c2,true);A2=pointPath(A2,true);B2=pointPath(B2,true);oc1=pointPath(oc1,true);oc2=pointPath(oc2,true)}
+  return{A,B,c1,c2,A2,B2,oc1,oc2,bend,band,q,mirror}
+}
+function cubic(a,c1,c2,b){return`M ${a.x.toFixed(2)} ${a.y.toFixed(2)} C ${c1.x.toFixed(2)} ${c1.y.toFixed(2)} ${c2.x.toFixed(2)} ${c2.y.toFixed(2)} ${b.x.toFixed(2)} ${b.y.toFixed(2)}`}
+function styleCurl(progress,mode){
+  progress=clamp(progress);const mirror=false;const q=mode==='next'?progress:1-progress;const g=curveData(q,false),W=curlW,H=curlH;
+  const crease=cubic(g.A,g.c1,g.c2,g.B);
+  let front;
+  if(!mirror){front=g.A.y>0?`${crease} L ${W} ${H} L ${W} 0 L 0 0 L 0 ${g.A.y.toFixed(2)} Z`:`${crease} L ${W} ${H} L ${W} 0 Z`}
+  else{front=g.A.y>0?`${crease} L 0 ${H} L 0 0 L ${W} 0 L ${W} ${g.A.y.toFixed(2)} Z`:`${crease} L 0 ${H} L 0 0 Z`}
+  const outerBack=`M ${g.B.x.toFixed(2)} ${g.B.y.toFixed(2)} C ${g.c2.x.toFixed(2)} ${g.c2.y.toFixed(2)} ${g.c1.x.toFixed(2)} ${g.c1.y.toFixed(2)} ${g.A.x.toFixed(2)} ${g.A.y.toFixed(2)} L ${g.A2.x.toFixed(2)} ${g.A2.y.toFixed(2)} C ${g.oc1.x.toFixed(2)} ${g.oc1.y.toFixed(2)} ${g.oc2.x.toFixed(2)} ${g.oc2.y.toFixed(2)} ${g.B2.x.toFixed(2)} ${g.B2.y.toFixed(2)} Z`;
+  const isMobile=mobile();frontClipPath.setAttribute('d',front);backClipPath.setAttribute('d',outerBack);paperBack.setAttribute('d',outerBack);foldShadow.setAttribute('d',crease);foldHighlight.setAttribute('d',crease);curlGlowPath.setAttribute('d',outerBack);if(!isMobile){paperEdge.setAttribute('d',outerBack);foldSoftShadow.setAttribute('d',crease)}
+  const shadow=.16+.84*Math.pow(g.bend,.62);foldShadow.style.opacity=String(.22+.62*shadow);foldHighlight.style.opacity=String(.34+.54*g.bend);paperBack.style.opacity=String(.96);if(!isMobile){foldSoftShadow.style.opacity=String(.12+.54*shadow);paperGhost.style.opacity=String(.025+.06*g.bend)}curlGlowPath.style.opacity=String(.20+.48*g.bend);softTurn.style.opacity=String(q>=.999?0:1);
+}
+function beginFingerTurn(direction){
+  if(turning||!mobile())return false;const target=direction==='next'?page+1:page-1;if(target<1||target>issue.pages)return false;
+  warmPage(target,'high');if(!fitSoftTurn())return false;turning=true;cancelAnimationFrame(animFrame);gesture.direction=direction;gesture.target=target;gesture.progress=0;
+  turnUnder.classList.remove('active');
+  if(direction==='next'){
+    // Keep the current page DOM untouched while the finger is down. iOS can cancel
+    // a touch sequence if that DOM is replaced, which felt like a required first swipe.
+    turnUnderImage.src=pageURL(target);turnUnder.classList.add('active');setHref(softFrontImage,pageURL(page));if(!mobile())setHref(paperGhost,pageURL(page));softTurn.classList.add('active');styleCurl(0,'next');
+  }else{
+    // Backward motion is the exact visual reverse of a forward turn: the previous
+    // sheet comes back in from the right and settles over the current page.
+    setHref(softFrontImage,pageURL(target));if(!mobile())setHref(paperGhost,pageURL(target));softTurn.classList.add('active');styleCurl(0,'prev');
+  }
+  return true
+}
+function updateFingerTurn(p){if(!gesture?.direction)return;gesture.progress=clamp(p);pendingCurlProgress=gesture.progress;if(touchCurlFrame)return;touchCurlFrame=requestAnimationFrame(()=>{touchCurlFrame=0;if(!gesture?.direction)return;styleCurl(pendingCurlProgress,gesture.direction)})}
+function easeSoft(t){return .5-.5*Math.cos(Math.PI*clamp(t))}
+function animateCurl(to,done){const from=gesture.progress,start=performance.now(),duration=Math.max(180,turnMs*Math.abs(to-from));cancelAnimationFrame(animFrame);function frame(now){const t=clamp((now-start)/duration),e=easeSoft(t);gesture.progress=mix(from,to,e);styleCurl(gesture.progress,gesture.direction);if(t<1)animFrame=requestAnimationFrame(frame);else done()}animFrame=requestAnimationFrame(frame)}
+function finishTurn(commit){if(!gesture?.direction){turning=false;return}if(touchCurlFrame){cancelAnimationFrame(touchCurlFrame);touchCurlFrame=0;styleCurl(gesture.progress,gesture.direction)}const g={...gesture};animateCurl(commit?1:0,()=>{if(commit){const from=page;page=g.target;render();track(g.direction,{from,to:page,gesture:true});requestAnimationFrame(()=>{softTurn.classList.remove('active');softTurn.style.opacity='';turnUnder.classList.remove('active');turning=false;gesture=null})}else{softTurn.classList.remove('active');softTurn.style.opacity='';turnUnder.classList.remove('active');render();turning=false;gesture=null}})}
+// The spine moves by half a page when a centered closed book opens or closes.
+async function animateCoverBoundary(target,direction,reason){
+  const from=page,front=from===1||target===1,opening=from===1||from===issue.pages;
+  const inside=opening?target:from;
+  const left=warmPage(front?1:inside+1,'high');
+  const right=warmPage(front?inside:issue.pages,'high');
+  const under=warmPage(front?inside+1:inside,'high');
+  const visible=spread.querySelector('.page');
+  if(!visible||!left||!right||!under){directGo(target,reason);return}
+  turning=true;
+  await Promise.all([left,right,under].map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve()));
+  if([left,right,under].some(im=>!im.naturalWidth)){turning=false;directGo(target,reason);return}
+  const bounds=book.getBoundingClientRect(),r=visible.getBoundingClientRect();
+  const W=r.width,H=r.height,cx=bounds.width/2,cy=r.top-bounds.top+H/2;
+  const scene=document.createElement('canvas');scene.className='desktop-turn-scene';
+  Object.assign(scene.style,{left:'0',top:'0',width:`${bounds.width}px`,height:`${bounds.height}px`});
+  const dpr=Math.min(2,window.devicePixelRatio||1);scene.width=Math.ceil(bounds.width*dpr);scene.height=Math.ceil(bounds.height*dpr);
+  const ctx=scene.getContext('2d');ctx.scale(dpr,dpr);book.appendChild(scene);spread.style.visibility='hidden';
+  const startP=direction==='next'?0:1,endP=1-startP;
+  const closedOffset=front?W/2:-W/2;
+  const startX=cx+(opening?closedOffset:0),endX=cx+(opening?0:closedOffset);
+  function draw(progress){
+    const p=mix(startP,endP,progress),hinge=mix(startX,endX,progress),top=cy-H/2;
+    const projection=Math.abs(Math.cos(Math.PI*p)),side=p<.5?-1:1,face=side<0?left:right;
+    ctx.clearRect(0,0,bounds.width,bounds.height);
+    // Only real pages are drawn: no white placeholder outside the closed cover.
+    ctx.drawImage(under,front?hinge-W:hinge,top,W,H);
+    if(projection<.004)return;
+    const slices=Math.max(120,Math.ceil(W/2.2)),bend=.15*Math.sin(Math.PI*p);
+    const curve=u=>u+bend*Math.sin(Math.PI*u)*u*(1-u);
+    ctx.save();
+    ctx.beginPath();ctx.rect(side<0?hinge-W*projection:hinge,top,W*projection,H);ctx.clip();
+    for(let i=0;i<slices;i++){
+      const u0=i/slices,u1=(i+1)/slices,x0=hinge+side*W*projection*curve(u0),x1=hinge+side*W*projection*curve(u1);
+      ctx.drawImage(face,face.naturalWidth*(side<0?1-u1:u0),0,face.naturalWidth*(u1-u0),face.naturalHeight,Math.min(x0,x1)-.5,top,Math.abs(x1-x0)+1,H);
+    }
+    const outer=hinge+side*W*projection,gradient=ctx.createLinearGradient(outer,0,hinge,0);
+    gradient.addColorStop(0,'rgba(255,255,255,0)');gradient.addColorStop(1,`rgba(35,29,24,${.2*Math.sin(Math.PI*p)})`);
+    ctx.fillStyle=gradient;ctx.fillRect(Math.min(outer,hinge),top,W*projection,H);ctx.restore();
+  }
+  const start=performance.now();draw(0);
+  function frame(now){
+    const t=clamp((now-start)/Math.max(360,turnMs));draw(easeSoft(t));
+    if(t<1){animFrame=requestAnimationFrame(frame);return}
+    page=target;render();fitPages();spread.style.visibility='';scene.remove();turning=false;track(reason,{from,to:page,desktop:true});requestAnimationFrame(positionArrows);
+  }
+  animFrame=requestAnimationFrame(frame);
+}
+async function desktopAnimatedGo(target,direction,reason){
+  target=normalizePage(target);if(target===page||turning)return;
+  const currentPages=[...spread.querySelectorAll('.page')];
+  const currentLeft=spread.querySelector('.page-wrap.left .page'),currentRight=spread.querySelector('.page-wrap.right .page');
+  const isSpread=!!(currentLeft&&currentRight);
+  if((page===1||page===issue.pages||target===1||target===issue.pages)&&(isSpread||spreadMode(target))){await animateCoverBoundary(target,direction,reason);return}
+
+  if(!isSpread||!spreadMode(target)){
+    // Curl one real sheet at cover boundaries, then settle into the centered layout.
+    const visible=isSpread?(direction==='next'?currentLeft:currentRight):currentPages[0];
+    gesture={direction:null,target:null,progress:0,startX:0,startY:0,startT:performance.now(),lastX:0,lastT:performance.now(),velocity:0,dx:0,maxAbsDx:0};
+    if(!fitSoftTurn(visible)||turning){gesture=null;return}
+    turning=true;gesture.direction=direction;gesture.target=target;
+    if(direction==='next'){turnUnderImage.src=pageURL(target);turnUnder.classList.add('active');setHref(softFrontImage,visible.src);setHref(paperGhost,visible.src)}
+    else{setHref(softFrontImage,pageURL(target));setHref(paperGhost,pageURL(target))}
+    softTurn.classList.add('active');styleCurl(0,direction);
+    const from=page;animateCurl(1,()=>{page=target;render();track(reason,{from,to:page,desktop:true});requestAnimationFrame(()=>{softTurn.classList.remove('active');softTurn.style.opacity='';turnUnder.classList.remove('active');turning=false;gesture=null})});
+    return;
+  }
+
+  const lr=currentLeft.getBoundingClientRect(),rr=currentRight.getBoundingClientRect(),b=book.getBoundingClientRect();
+  const W=(lr.width+rr.width)/2,H=Math.min(lr.height,rr.height);
+  if(W<2||H<2){directGo(target,reason);return}
+  turning=true;
+
+  const scene=document.createElement('div');scene.className='desktop-turn-scene';
+  scene.style.left=`${lr.left-b.left}px`;scene.style.top=`${lr.top-b.top}px`;scene.style.width=`${W*2}px`;scene.style.height=`${H}px`;
+
+  const underL=document.createElement('div');underL.className='desktop-turn-under-page left';
+  const underR=document.createElement('div');underR.className='desktop-turn-under-page right';
+  const ul=new Image(),ur=new Image();ul.draggable=ur.draggable=false;
+  if(direction==='next'){
+    ul.src=target+1<=issue.pages?pageURL(target+1):pageURL(target);
+    ur.src=pageURL(page);
+  }else{
+    ul.src=pageURL(page+1);
+    ur.src=pageURL(target);
+  }
+  underL.appendChild(ul);underR.appendChild(ur);scene.append(underL,underR);
+
+  const canvas=document.createElement('canvas');canvas.className='desktop-turn-canvas';
+  const dpr=Math.min(2,Math.max(1,window.devicePixelRatio||1));
+  canvas.width=Math.ceil(W*2*dpr);canvas.height=Math.ceil(H*dpr);
+  const ctx=canvas.getContext('2d',{alpha:true});ctx.setTransform(dpr,0,0,dpr,0,0);
+  scene.appendChild(canvas);
+  const crease=document.createElement('div');crease.className='desktop-turn-crease';scene.appendChild(crease);
+  book.appendChild(scene);
+
+  const leftFace=direction==='next'?currentLeft:warmPage(target+1,'high');
+  const rightFace=direction==='next'?warmPage(target,'high'):currentRight;
+  const waitImage=im=>{if(!im)return Promise.resolve();if(im.complete&&im.naturalWidth)return Promise.resolve();if(im.decode)return im.decode().catch(()=>{});return new Promise(r=>{im.addEventListener('load',r,{once:true});im.addEventListener('error',r,{once:true})})};
+  await Promise.all([waitImage(leftFace),waitImage(rightFace),waitImage(ul),waitImage(ur)]);
+  if(!turning){scene.remove();return}
+
+  // One canvas is used for the whole sheet. Source columns overlap slightly inside
+  // the same bitmap, eliminating the vertical seams caused by transformed DOM strips.
+  function drawSheet(p){
+    p=clamp(p);ctx.clearRect(0,0,W*2,H);
+    const theta=Math.PI*p,projection=Math.abs(Math.cos(theta));
+    if(projection<.004)return;
+    const side=p<.5?-1:1,face=side<0?leftFace:rightFace;
+    if(!face||!face.naturalWidth)return;
+    const iw=face.naturalWidth,ih=face.naturalHeight;
+    const bend=.15*Math.sin(Math.PI*p);
+    const f=u=>u+bend*Math.sin(Math.PI*u)*u*(1-u);
+    const slices=Math.max(120,Math.ceil(W/2.2));
+    for(let i=0;i<slices;i++){
+      const u0=i/slices,u1=(i+1)/slices;
+      const x0=W+side*W*projection*f(u0),x1=W+side*W*projection*f(u1);
+      const dx=Math.min(x0,x1)-.65,dw=Math.abs(x1-x0)+1.3;
+      let sx,sw=iw*(u1-u0);
+      if(side<0)sx=iw*(1-u1);else sx=iw*u0;
+      ctx.drawImage(face,sx,0,sw,ih,dx,0,dw,H);
+    }
+
+    // Continuous lighting across the single canvas, not per-strip lighting.
+    ctx.save();ctx.globalCompositeOperation='source-atop';
+    const outer=W+side*W*projection,minX=Math.min(W,outer),maxX=Math.max(W,outer);
+    const grad=ctx.createLinearGradient(side<0?minX:maxX,0,side<0?maxX:minX,0);
+    const fold=Math.sin(Math.PI*p);
+    grad.addColorStop(0,`rgba(255,255,255,${.03+.07*fold})`);
+    grad.addColorStop(.60,`rgba(255,255,255,${.01+.03*fold})`);
+    grad.addColorStop(1,`rgba(35,29,24,${.10+.15*fold})`);
+    ctx.fillStyle=grad;ctx.fillRect(minX,0,Math.max(1,maxX-minX),H);
+    ctx.restore();
+    crease.style.opacity=String(.10+.30*fold);
+  }
+
+  const from=page,start=performance.now(),fromP=direction==='next'?0:1,toP=direction==='next'?1:0;
+  function frame(now){
+    const t=clamp((now-start)/Math.max(360,turnMs)),e=easeSoft(t),p=mix(fromP,toP,e);
+    drawSheet(p);
+    if(t<1){animFrame=requestAnimationFrame(frame);return}
+    page=target;render();track(reason,{from,to:page,desktop:true});
+    scene.remove();turning=false;requestAnimationFrame(positionArrows)
+  }
+  drawSheet(fromP);animFrame=requestAnimationFrame(frame)
+}
+function animatedButtonGo(target,direction,reason){target=Math.max(1,Math.min(issue.pages,target));if(target===page||turning)return;if(!mobile()){desktopAnimatedGo(target,direction,reason);return}gesture={direction:null,target:null,progress:0,startX:0,startY:0,startT:performance.now(),lastX:0,lastT:performance.now(),velocity:0,dx:0,maxAbsDx:0};if(!beginFingerTurn(direction)){gesture=null;turning=false;return}setTimeout(()=>finishTurn(true),38)}
+function next(){const step=spreadMode()?2:1;animatedButtonGo(page+step,'next','next')}function prev(){if(page<=1)return;const target=mobile()?page-1:page===issue.pages?normalizePage(page-1):page<=2?1:page-2;animatedButtonGo(target,'prev','prev')}
+document.querySelector('#brandJp').textContent=SITE.title;document.querySelector('#brandEn').textContent=SITE.subtitle;document.title=SITE.title;
+ISSUES.forEach(i=>{const o=document.createElement('option');o.value=i.id;o.textContent=`${i.label} (${i.pages}p)`;picker.appendChild(o)});picker.addEventListener('change',()=>setIssue(picker.value,1));prevBtn.onclick=()=>prev();nextBtn.onclick=()=>next();document.querySelector('#cover').onclick=()=>directGo(1,'cover');slider.oninput=e=>directGo(Number(e.target.value),'slider');document.querySelector('#zoomIn').onclick=()=>{zoom=Math.min(2.2,zoom+.2);spread.style.transform=`scale(${zoom})`;requestAnimationFrame(positionArrows)};document.querySelector('#zoomOut').onclick=()=>{zoom=Math.max(.7,zoom-.2);spread.style.transform=`scale(${zoom})`;requestAnimationFrame(positionArrows)};document.querySelector('#fullscreen').onclick=async()=>{try{if(!document.fullscreenElement)await document.querySelector('.app').requestFullscreen();else await document.exitFullscreen()}catch(e){}};document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='PageDown')next();if(e.key==='ArrowRight'||e.key==='PageUp')prev();if(e.key==='Home')directGo(1,'cover')});
+stage.addEventListener('touchstart',e=>{if(!mobile()||turning)return;const t=e.changedTouches[0],now=performance.now();gesture={direction:null,target:null,progress:0,startX:t.clientX,startY:t.clientY,startT:now,lastX:t.clientX,lastT:now,velocity:0,dx:0,maxAbsDx:0}},{passive:true});
+stage.addEventListener('touchmove',e=>{if(!gesture||!mobile())return;const t=e.changedTouches[0],dx=t.clientX-gesture.startX,dy=t.clientY-gesture.startY;gesture.dx=dx;gesture.maxAbsDx=Math.max(gesture.maxAbsDx,Math.abs(dx));if(!gesture.direction){if(Math.abs(dx)<2)return;if(Math.abs(dx)<=Math.abs(dy)*.95){if(Math.abs(dy)>14)gesture=null;return}const dir=dx>0?'next':'prev';if(!beginFingerTurn(dir)){gesture=null;turning=false;return}}e.preventDefault();const now=performance.now(),dt=Math.max(1,now-gesture.lastT);gesture.velocity=(t.clientX-gesture.lastX)/dt;gesture.lastX=t.clientX;gesture.lastT=now;const travel=Math.max(90,stage.clientWidth*.44);updateFingerTurn(Math.abs(dx)/travel)},{passive:false});
+stage.addEventListener('touchend',e=>{if(!gesture)return;const t=e.changedTouches&&e.changedTouches[0];const finalDx=t?t.clientX-gesture.startX:gesture.dx;const finalDy=t?t.clientY-gesture.startY:0;gesture.dx=finalDx;gesture.maxAbsDx=Math.max(gesture.maxAbsDx||0,Math.abs(finalDx));if(!gesture.direction){if(Math.abs(finalDx)>=8&&Math.abs(finalDx)>Math.abs(finalDy)*.9){const dir=finalDx>0?'next':'prev';if(beginFingerTurn(dir)){const travel=Math.max(90,stage.clientWidth*.44);updateFingerTurn(Math.abs(finalDx)/travel)}else{gesture=null;turning=false;return}}else{gesture=null;return}}const travel=Math.max(90,stage.clientWidth*.44);const finalProgress=clamp(Math.abs(finalDx)/travel);if(finalProgress>gesture.progress){gesture.progress=finalProgress;styleCurl(gesture.progress,gesture.direction)}const elapsed=Math.max(1,performance.now()-(gesture.startT||performance.now()));const overallVelocity=finalDx/elapsed;const fast=gesture.direction==='next'?Math.max(gesture.velocity,overallVelocity)>.05:Math.min(gesture.velocity,overallVelocity)<-.05;const deliberate=gesture.maxAbsDx>=10||gesture.progress>=.025;finishTurn(deliberate||fast)},{passive:true});
+stage.addEventListener('touchcancel',()=>{if(gesture?.direction)finishTurn(false);else gesture=null},{passive:true});window.addEventListener('resize',()=>{if(!turning)render();requestAnimationFrame(positionArrows)});window.addEventListener('mijitaku-analytics',e=>console.debug('[viewer event]',e.detail));
+document.querySelector('.app').style.setProperty('--turn-ms',`${turnMs}ms`);document.querySelectorAll('[data-speed]').forEach(btn=>{btn.classList.toggle('active',Number(btn.dataset.speed)===turnMs);btn.addEventListener('click',()=>{turnMs=Number(btn.dataset.speed);localStorage.setItem('mijitaku-turn-ms',String(turnMs));document.querySelectorAll('[data-speed]').forEach(b=>b.classList.toggle('active',b===btn));speedPanel.classList.remove('open');speedPanel.setAttribute('aria-hidden','true');hint.textContent=turnMs===420?'めくり：速め':turnMs===820?'めくり：ゆっくり':'めくり：標準';hint.classList.add('show');setTimeout(()=>hint.classList.remove('show'),1200)})});speedBtn.addEventListener('click',()=>{const open=speedPanel.classList.toggle('open');speedPanel.setAttribute('aria-hidden',String(!open))});stage.addEventListener('click',()=>{speedPanel.classList.remove('open');speedPanel.setAttribute('aria-hidden','true')},{passive:true});
+let firstHintVisible=false;function hideFirstHint(){if(!firstHintVisible)return;firstHintVisible=false;hint.classList.remove('show')}function showFirstHint(){if(!mobile())return;firstHintVisible=true;hint.textContent='矢印をタップ・スワイプでページ送り';hint.classList.add('show')}spread.addEventListener('click',hideFirstHint);
+const[hid,hpage]=parseHash();setIssue(hid,hpage);setTimeout(showFirstHint,220);
+// private visual-check hook; harmless unless ?curl=0.45 is explicitly supplied.
+const demo=Number(new URLSearchParams(location.search).get('curl'));if(Number.isFinite(demo)&&demo>0&&demo<1){setTimeout(()=>{gesture={direction:null,target:null,progress:0,startX:0,startY:0,startT:performance.now(),lastX:0,lastT:performance.now(),velocity:0,dx:0,maxAbsDx:0};if(beginFingerTurn('next')){gesture.progress=demo;styleCurl(demo,'next')}},500)}
+</script></body></html>
