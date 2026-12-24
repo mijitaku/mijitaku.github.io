@@ -72,3 +72,13 @@
 
 - https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows
 - https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow
+
+
+## 2026-12-24 公式テストの追加承認
+
+- 利用者の「いいよん」で、動作確認用と明記した古い年月の2ページを公式に自動公開し、全ページ照合後すぐ一覧から外すテストを承認。画像・job記録は保持する。実際の2027年1月号とtraining予約は変更しない。
+- 対象は2000-01、revision `20261224000000000000000000000001`。取消対照は2000-02、revision末尾02。紙面は専用に作成した別々の2画像。予約作成時刻の2分後を公開予定とする。
+- Test official publicationのreserveは既存の画像保存・予約API関数を使い、再送と取消も確認する。公開workflowの手動起動はしない。通常の定期起動により公開する。
+- Publish reservationsが全ページを照合してpublishedになった後、workflow_runでcleanupを実行。対象revision・作成者・folder・ページ数・latest維持・取消号未掲載・既存14号を検証し、2000-01だけを一覧から外す。その後既存pages.ymlを再利用して反映する。画像/jobは残す。
+- cleanupの対象不一致・未公開・最新号変更・既存号欠落で停止する単体テスト3件を追加。予約作成と実自動公開はこれから確認する。
+- この検証はbackendの保存処理と自動公開の確認。クラウドブラウザの/app.jsや実site-data.jsのアクセス制限は回避せず、UIファイル選択から保存までの成功とは表現しない。
