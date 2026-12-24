@@ -10,11 +10,11 @@
   },
   "vars": {
     "REPOSITORY": "mijitaku/mijitaku.github.io",
-    "GITHUB_CLIENT_ID": "",
-    "PUBLICATION_ENABLED": "false",
-    "SCHEDULED_PUBLICATION_ENABLED": "false"
+    "GITHUB_CLIENT_ID": "Iv23li6LEDJCNI4AY5wI",
+    "PUBLICATION_ENABLED": "true",
+    "SCHEDULED_PUBLICATION_ENABLED": "true"
   },
   "triggers": {
-    "crons": []
+    "crons": ["7,22,37,52 * * * *"]
   }
 }

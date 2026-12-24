@@ -1,6 +1,6 @@
 # 身仕度 編集室 — 公式環境の導入状況
 
-2026-12-24 21:16 JST時点。利用者の承認後、公式mainへのコード配置と専用Workerのデプロイを実施。公式専用の認証設定と予約保存・Cloudflare定期起動の有効化は未完了。GitHubがメールでの本人確認を要求している。
+2026-12-24 23:04 JST時点。公式mainへの配置、専用WorkerとGitHub App/PATの設定、本人ログイン、予約保存有効化、Cloudflare Cron保存まで実施。実scheduled起動の照合と公式の初回紙面予約・公開検証は未完了。
 
 ## 対象
 
@@ -52,6 +52,17 @@
 - 実サイトsite-data.jsの直接取得はクラウドブラウザのURLポリシーで拒否。迂回せず、今回の実サイト目録確認は未完了とする。リポジトリの目録・トップが同一であることとPagesビルド成功は確認済み。
 - 新規GitHub App作成画面はConfirm access / Verify via email。本人確認を完了後、専用Appの作成・公式repoだけへのインストール・専用Secretsの保存を進める。
 - 2027年1月号の紙面アップロード・日時確定・予約保存・実公開はまだ行っていない。trainingの12/30の予約は独立しており、公式導入の待機条件にはしない。
+
+## 2026-12-24 23:04 JST 認証接続と有効化
+
+- GitHubのメール本人確認後、専用App `mijitaku-official-editor`を作成（App ID6379026、公開識別子Client ID `Iv23li6LEDJCNI4AY5wI`）。owner=mijitaku、公式repository1件だけにインストール。Contents/Actions read-writeと必須Metadata readのみ。Webhook無効、ユーザー・組織権限なし。既存training Appは変更していない。Private keyは作成不要でインストール成功し、作成していない。
+- OAuth用Secretと新規SESSION_SECRETを専用Workerに暗号化保存。version `c4aceb7a`、22:55:52 JST。
+- 定期起動PAT `mijitaku-official-scheduler-20261224`（ID25521324）、owner=mijitaku・公式repository1件・Actions read/writeと必須Metadata read・ユーザー権限なし・2027-01-22期限を発行後詳細で確認。PUBLICATION_GITHUB_TOKENへ暗号化保存、version `364547f5`、22:58:59 JST。値はチャットやGitへ記録していない。既存trainingトークンは変更していない。
+- 公式編集室のGitHub認証が成功し、「ログイン済み」と空の一覧を確認。認証済みGET /api/reservationsでjobs=[]を取得。
+- PUBLICATION_ENABLED=trueを23:01:01 JST（version `5848f846`）、SCHEDULED_PUBLICATION_ENABLED=trueを23:01:34 JST（version `11651bd6`）にデプロイ。11651bd6が100%アクティブ。GET /api/reservationsのenabled=true、jobs=[]を確認。
+- Cron `7,22,37,52 * * * *`を23:04 JSTごろ設定画面の「保存」まで実施。保存後に実行予定リンクを確認。GitHub schedule `11,26,41,56 * * * *`も有効。共通concurrency groupで直列化する。
+- 初回実scheduledログとGitHub実行IDの照合を継続する。空キューの確認を自動での紙面公開成功とは表現しない。
+- 公式でのファイル選択→紙面確認→予約保存E2Eは未確認。trainingで本人がスマホ保存できたことと区別する。2027-01完成稿のアップロードと公開日時確定は本人の次の操作。
 
 ## 停止と復旧
 
