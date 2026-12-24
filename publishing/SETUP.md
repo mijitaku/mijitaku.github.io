@@ -1,6 +1,6 @@
 # 身仕度 編集室 — 公式環境の導入状況
 
-2026-12-24 23:04 JST時点。公式mainへの配置、専用WorkerとGitHub App/PATの設定、本人ログイン、予約保存有効化、Cloudflare Cron保存まで実施。実scheduled起動の照合と公式の初回紙面予約・公開検証は未完了。
+2026-12-25 00:15 JST時点。公式環境を有効化済み。承認済みの動作確認用2ページで、Cloudflare定期起動→自動公開→実配信全画像照合→自動取り下げと再配置まで成功。既存14号・最新2026-12を維持。公式UIのファイル選択から保存までのE2Eと実際の2027年1月号の予約・公開は未確認。詳細は末尾の完了記録を参照。
 
 ## 対象
 
@@ -89,3 +89,14 @@
 - 追加script commit `a8bd33bfaf1e44aaceb0a9711cb9227bcbc3a9fb`、cleanupテストcommit `393c4255aaf8dabb7e690cb6c8a3173541543185`、workflow commit `c00bffa77240602cfb0b27b4f338e2ca2687e400`、承認記録commit `f582c1102cca8920f5a9d6e3fb659f73b60feef9`。4ファイルの保存済みblob SHAとローカル内容の一致を確認。追加分を含む30テスト成功。
 - Test official publicationをreserve/mainで実行したrun `51606093617`はsuccess。画像保存・予約保存・再送・取消を実GitHubで確認。2000-01は23:36:37.274 JST作成、公開予定23:38:37.274 JST、2ページ、reserved。公開処理の手動起動は行っていない。
 - 次は実際の自動公開によるpublished/全画像照合、その後のworkflow_run cleanupとPages再配置、一覧からテスト号消去を確認する。自動起動だけで継続確認を止めず、この追加テスト完了まで確認対象を更新済み。
+
+
+## 2026-12-25 00:15 JST 公式実紙面テスト完了
+
+- Cloudflareの実scheduledログは2026-12-24 23:52:10.868 JST、eventType=scheduled、httpStatus=200、runId `51608733840`、scheduledTime=1798123929000、requestId=784c7dcb1d7ae933e5bd66c139429e85、version11651bd6-4418-47fa-a0b3-cbdbe8678269。GitHubの同じrun ID、event=workflow_dispatch、Publish reservations/successと照合した。人による公開workflowの起動ではなく、Cloudflare scheduledからの自動起動である。
+- 自動公開: https://github.com/mijitaku/mijitaku.github.io/actions/runs/51608733840 。apply job159515371666、deploy/build159515540526、deploy/deploy159515797397、verify159515969155がすべてsuccess。公開deployは23:53:16 JST完了。verifyの「Verify catalogue and every published page」が実サイト目録と全2ページのSHA256一致を確認し、予約JSONは23:53:32.687 JSTにpublished。予定23:38:37.274から確認完了まで14分55.413秒。この実測は将来の時間保証ではない。
+- 自動取り下げ: https://github.com/mijitaku/mijitaku.github.io/actions/runs/51608980640 。event=workflow_run、test job159516191687、deploy/build159516546181、deploy/deploy159516782121がsuccess。published/folder/pages/createdBy、取消号未掲載、既存14号・最新2026-12維持、保存元/公開用画像一致の検証を通過し、2000-01だけを目録から除去。再配置は23:55:05 JST完了（published確認の約1分32秒後）。手動cleanupは不要だった。
+- GitHub mainの目録は既存14号・最新2026-12を維持、2000-01/2000-02なし。01はpublished、02はcancelledのjob記録を保持。両予約のstaging画像と01の公開用画像2枚も保持、取消02の公開folderなし。保存元と公開用のblob SHAは1ページ目f6468383272c33be121736e80acdcab0e32882de（17168 bytes）、2ページ目bd1566788fb3f198ecde777394ef94131db05c62（16156 bytes）で一致。
+- 00:14 JSTごろ通常の公式トップ、Back Number、最新号ビューアをブラウザで直接確認。トップは2026-12、Back Numberは既存13号、ビューアの号選択は既存14号で、テスト2000-01/02なし。最新号表紙は1600x2263で読み込み完了。これは取り下げ後の画面確認であり、公開中テスト2ページの直接目視ではない。テスト全ページの実配信一致は上記既存verify workflowの自動照合結果による。
+- /app.jsと実/site-data.jsの直接取得に対するクラウドブラウザのポリシー拒否は回避していない。公式UIのファイル選択→確認→保存E2Eは引き続き未確認。backend保存処理・自動公開・全画像照合・自動取り下げの成功と区別する。
+- 実際の2027年1月号・他の予約・training環境・既存Secrets/権限は変更していない。PUBLICATION_ENABLED/SCHEDULED_PUBLICATION_ENABLED=trueと定期公開を維持し、このテストの継続確認を終了する。
