@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {validateJob,dueJobs,publicationPlan} from '../src/publication.mjs';
+const job=(overrides={})=>({version:1,revision:'a'.repeat(32),issueId:'2027-01',pages:50,publishAt:'2027-01-01T00:00:00+09:00',status:'reserved',kind:'new',...overrides});
+const data={issues:[{id:'2026-12',folder:'2026-12',pages:50,latest:true}]};
+test('JST reservation triggers at exact instant',()=>{const j=job();assert.equal(dueJobs([j],Date.parse(j.publishAt)-1).length,0);assert.equal(dueJobs([j],Date.parse(j.publishAt)).length,1);});
+test('manual publication excludes cancelled and completed jobs',()=>{for(const status of ['cancelled','published','processing','failed'])assert.equal(dueJobs([job({status})],Infinity,'a'.repeat(32)).length,0);assert.equal(dueJobs([job()],0,'a'.repeat(32)).length,1);});
+test('new issue updates latest without modifying input',()=>{const p=publicationPlan(data,job());assert.equal(p.data.issues[0].latest,true);assert.equal(p.data.issues[1].latest,false);assert.equal(data.issues[0].latest,true);assert.equal(data.issues.length,1);});
+test('repeated publication is idempotent',()=>{const p=publicationPlan(data,job());assert.equal(publicationPlan(p.data,job()).alreadyApplied,true);});
+test('different revision cannot duplicate same issue',()=>{const p=publicationPlan(data,job());assert.throws(()=>publicationPlan(p.data,job({revision:'b'.repeat(32)})));});
+test('replacement detects changed original',()=>{assert.throws(()=>publicationPlan(data,job({kind:'replace',issueId:'2026-12',expectedFolder:'stale'})));const p=publicationPlan(data,job({kind:'replace',issueId:'2026-12',expectedFolder:'2026-12'}));assert.equal(p.previous.folder,'2026-12');assert.equal(p.data.issues[0].latest,true);});
+test('older addition does not change latest',()=>{const p=publicationPlan(data,job({issueId:'2026-11'}));assert.equal(p.data.issues.find(i=>i.latest).id,'2026-12');});
+test('unsafe identifiers and invalid page counts rejected',()=>{for(const change of [{revision:'../x'},{issueId:'2027-13'},{pages:0},{pages:301},{publishAt:'bad'}])assert.throws(()=>validateJob(job(change)));});
+test('publish now selects only the requested reservation while schedule selects all due jobs',()=>{const jobs=[job(),job({revision:'b'.repeat(32),issueId:'2027-02'})];assert.deepEqual(dueJobs(jobs,Infinity,'a'.repeat(32)).map(j=>j.revision),['a'.repeat(32)]);assert.equal(dueJobs(jobs,Infinity).length,2);});
