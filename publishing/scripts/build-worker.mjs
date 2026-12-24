@@ -1,0 +1,12 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const base=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const read=p=>fs.readFile(path.join(base,p),'utf8');
+const publication=(await read('src/publication.mjs')).replaceAll('export function ','function ');
+const reservations=(await read('src/reservations.mjs')).replace(/^import .*;\n/,'').replaceAll('export async function ','async function ');
+let worker=(await read('src/worker.mjs')).replace(/^import .*;\n/,'');
+const assets={};for(const [route,file,type] of [['/','index.html','text/html'],['/index.html','index.html','text/html'],['/app.js','app.js','text/javascript'],['/preview.html','preview.html','text/html']])assets[route]={body:await read('web/'+file),type};
+worker=worker.replace('if(env.ASSETS)return env.ASSETS.fetch(request);',`if(request.method==='GET'||request.method==='HEAD'){const asset=embeddedAssets[url.pathname];if(asset)return new Response(request.method==='HEAD'?null:asset.body,{headers:{'Content-Type':asset.type+';charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"frame-ancestors 'self'; base-uri 'self'"}});}`);
+const bundle=`// Generated from publishing source. Secrets stay in Cloudflare.\nconst {listReservations,saveReservation,changeReservation,uploadImage}=(()=>{\n${publication}\n${reservations}\nreturn {listReservations,saveReservation,changeReservation,uploadImage};\n})();\nconst embeddedAssets=${JSON.stringify(assets)};\n${worker}`;
+await fs.writeFile(process.argv[2]||'/workspace/shared/editor-worker.mjs',bundle);
