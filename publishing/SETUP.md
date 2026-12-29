@@ -100,3 +100,12 @@
 - 00:14 JSTごろ通常の公式トップ、Back Number、最新号ビューアをブラウザで直接確認。トップは2026-12、Back Numberは既存13号、ビューアの号選択は既存14号で、テスト2000-01/02なし。最新号表紙は1600x2263で読み込み完了。これは取り下げ後の画面確認であり、公開中テスト2ページの直接目視ではない。テスト全ページの実配信一致は上記既存verify workflowの自動照合結果による。
 - /app.jsと実/site-data.jsの直接取得に対するクラウドブラウザのポリシー拒否は回避していない。公式UIのファイル選択→確認→保存E2Eは引き続き未確認。backend保存処理・自動公開・全画像照合・自動取り下げの成功と区別する。
 - 実際の2027年1月号・他の予約・training環境・既存Secrets/権限は変更していない。PUBLICATION_ENABLED/SCHEDULED_PUBLICATION_ENABLED=trueと定期公開を維持し、このテストの継続確認を終了する。
+
+
+## 2026-12-29 公式編集室プレビューのページ送り修正
+
+- 利用者から提供されたChrome Consoleで、about:srcdoc内のhistory.replaceStateがSecurityErrorとなり、最初のページ送り後にturningの解除まで到達せず停止することを確認。
+- publishing/web/preview.htmlのrenderからURL履歴の書き換え1箇所を除去。プレビューのページ状態はメモリ内で保持し、公開サイトのviewerは変更していない。
+- GitHub保存内容が意図した一文置換と完全一致することを確認。JavaScript構文検証と、history.replaceStateが例外になる模擬環境で1,2,4,2,1,50ページのrenderおよび先読み継続の6回確認が成功。実ChromeのクリックE2Eとは区別する。
+- Cloudflare公式Workerの既存bundleに同一の一文置換だけを適用。69345文字の入力全体一致を確認してデプロイし、version 6a2adb15がアクティブ/最新になったことを確認。認証、Secrets、通常変数、予約、紙面、trainingは変更していない。
+- クラウドブラウザの既知の/app.jsアクセス制限は回避していない。実際の50ページでの左右矢印操作は利用者のブラウザで確認を依頼する。
